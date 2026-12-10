@@ -1,0 +1,43 @@
+name: Verify last-failed fallback
+
+on:
+  push:
+    branches: [qa/last-failed-filter-fallback]
+
+permissions:
+  contents: read
+
+jobs:
+  regression-and-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PATCH_REV: d985bc3ed3e8e1bea88b37510c636d4fe756ba3b
+      BASE_REV: 29fb1dbcbb1355b15a60022a5670f3c8620789f8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - name: Install the checked-out test runner
+        run: |
+          git diff --exit-code "$PATCH_REV" HEAD -- src testing
+          python -m pip install -e '.[dev]'
+          python -m pytest --version
+      - name: Check that both regressions fail on the original implementation
+        run: |
+          git restore --source="$BASE_REV" -- src/_pytest/cacheprovider.py
+          status=0
+          python -m pytest -q testing/test_cacheprovider.py -k lastfailed_selection_excludes_previous_failure > "$RUNNER_TEMP/baseline.log" 2>&1 || status=$?
+          tail -n 8 "$RUNNER_TEMP/baseline.log"
+          test "$status" -eq 1
+          grep -F '2 failed, 68 deselected' "$RUNNER_TEMP/baseline.log"
+      - name: Run both regressions on the patch
+        run: |
+          git restore --source="$PATCH_REV" -- src/_pytest/cacheprovider.py
+          python -m pytest -q testing/test_cacheprovider.py -k lastfailed_selection_excludes_previous_failure
+      - name: Run the complete test suite
+        run: python -m pytest -q -n 4
