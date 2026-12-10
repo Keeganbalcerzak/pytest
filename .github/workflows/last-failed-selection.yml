@@ -25,8 +25,11 @@ jobs:
       - name: Install the checked-out test runner
         run: |
           git diff --exit-code "$PATCH_REV" HEAD -- src testing
-          python -m pip install -e '.[dev]'
-          python -m pytest --version
+          git fetch --quiet --tags https://github.com/pytest-dev/pytest.git main
+          python -m pip install uv
+          uv sync --locked --python "$(command -v python)"
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+          .venv/bin/python -m pytest --version
       - name: Check that both regressions fail on the original implementation
         run: |
           git restore --source="$BASE_REV" -- src/_pytest/cacheprovider.py
