@@ -38,9 +38,13 @@ jobs:
           tail -n 8 "$RUNNER_TEMP/baseline.log"
           test "$status" -eq 1
           grep -F '2 failed, 68 deselected' "$RUNNER_TEMP/baseline.log"
+      - name: Check marker hooks, import errors, and file counts on the original runner
+        run: python .github/qa/selection_boundaries.py original
       - name: Run both regressions on the patch
         run: |
           git restore --source="$PATCH_REV" -- src/_pytest/cacheprovider.py
           python -m pytest -q testing/test_cacheprovider.py -k lastfailed_selection_excludes_previous_failure
+      - name: Check marker hooks, import errors, and file counts on the patch
+        run: python .github/qa/selection_boundaries.py patch
       - name: Run the complete test suite
         run: python -m pytest -q -n 4
